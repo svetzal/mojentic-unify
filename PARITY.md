@@ -65,7 +65,9 @@ All six ports released 3.0.0 on October 18, 2026 with the five parts of
 `RELEASE-3.0.0.md`. The release commits, CI runs, registry links and consumer
 checks are in that file's "RELEASE-3.0.0 record" section. Rust has since
 released 3.0.1, a patch for the Ollama context window of a model that reports
-only `num_ctx`.
+only `num_ctx`, and 3.0.2 (November 20, 2026), a patch that replaces the
+unmaintained `chrono` (RUSTSEC-2026-0543) with `jiff` 1 without changing public
+types or serialized timestamp formats. No other port is affected.
 
 Each port has a `CONFORMANCE-3.0.0.md` at its root, at its `v3.0.0` tag. That
 document maps every binding decision of parts 1 to 3 to a named test, and
@@ -735,7 +737,7 @@ services. Native build and behavior checks remain required.
 | Python | `uv run --locked pip-audit` | No known vulnerabilities reported on ops-01. |
 | TypeScript | Full `npm audit --audit-level=moderate` | follow-redirects and Vite findings fixed on main; full npm audit reports zero vulnerabilities. |
 | Elixir | `scripts/recovery-mix deps.audit` | No vulnerabilities reported on ops-01. |
-| Rust | `cargo audit` | Yanked yoke-derive replaced with 0.8.4; unrelated versions preserved. Cargo.lock is now tracked. All native gates and advisory checks passed. |
+| Rust | `cargo audit`, `cargo deny check` | 3.0.2 replaces unmaintained chrono (RUSTSEC-2026-0543) with jiff 1; `cargo tree -i chrono --all-features` is empty for the crate and for a fresh consumer of the published 3.0.2. Main builds warning-free on Rust 1.100.0 with cargo-audit 0.23 and cargo-deny 0.22; advisories, bans, licenses and sources pass with no ignores. |
 | Swift | Native SwiftPM build/test/lint/DocC | Non-native OSV workflow removed on main; native gates and hosted CI passed, including repaired Swift 6.1 dependency resolution. No suitable native automated advisory check was identified. This is a coverage gap. |
 | Kotlin | JVM-only Gradle Dependency-Check | JVM-only configuration delivered on main without .NET, Sonatype or a custom downloader. Six native gates passed; the standard audit could not obtain a complete public NVD feed, so fresh advisory coverage is unavailable. The post-push audit action is disabled while the nightly scan continues to report that gap. |
 
