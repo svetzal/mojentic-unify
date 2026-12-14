@@ -1,0 +1,316 @@
+# OpenAI Responses API
+
+**Status: draft for Stacey's review.** No port implements this yet. The choices
+that need an answer are in "Decisions for review". When the draft is accepted,
+this document binds all six ports. Elixir implements it first and is the
+reference where this document is silent.
+
+Request: [mojentic-unify#5](https://github.com/svetzal/mojentic-unify/issues/5).
+Status per port is in `PARITY.md`.
+
+## Why
+
+Every port's OpenAI gateway sends completions to `/v1/chat/completions`.
+OpenAI's newer reasoning models reject function tools there. Four of the models
+tested in the issue reject them at every reasoning setting. Those models accept
+tools only on `/v1/responses`.
+
+## Scope
+
+In scope: ordinary, structured and streaming completions through
+`/v1/responses`, with tools, images, recovery and tracing.
+
+Out of scope:
+
+- Server-side state (`previous_response_id`, conversations, background mode).
+- Hosted tools (web search, file search, code execution, MCP).
+- Reasoning summaries and the `max` reasoning effort.
+- `context_management`. See [#6](https://github.com/svetzal/mojentic-unify/issues/6).
+- Embeddings, model lists and context-window lookup, which do not change.
+
+## Evidence
+
+Captured on 2026-12-14 from the live API with `gpt-6.2-sol`. The first
+two tool rounds were repeated with `gpt-6.3-astra`. The requests and responses are in
+`fixtures/openai_responses/`. A rule marked "documented" comes from OpenAI's
+guides and was not captured.
+
+The API loses reasoning without an error. One request, the second round of a
+tool loop, was sent in several forms:
+
+| Change to the request | HTTP | Input tokens | `input_transformations` |
+| --------------------- | ---- | ------------ | ----------------------- |
+| None | 200 | 415 | empty |
+| `id` removed from every item | 200 | 415 | empty |
+| `reasoning` item left out | 200 | 140 | empty |
+| `encrypted_content` left out | 200 | 140 | empty |
+| `reasoning` item moved to the end | 200 | 140 | removed, `prefix_mismatch` |
+| Sent to another model | 200 | 140 | removed, `model_mismatch` |
+| `encrypted_content` altered | 400 | none | none |
+
+In a second conversation, removing an earlier message or changing the system
+prompt also removed the later reasoning, with `prefix_mismatch`.
+
+Two of these losses are not reported at all. For this reason, section 4 requires
+the gateway to carry the items, and section 8 requires tests of the request body.
+
+## 1. Selecting the API
+
+The OpenAI gateway has an `api` setting with two values: `chat_completions` and
+`responses`.
+
+| Port | Form |
+| ---- | ---- |
+| Python | `OpenAIGateway(api="responses")` |
+| TypeScript | an `api` option on `OpenAIGateway` |
+| Rust | an `api` field on `OpenAIConfig`, of type `OpenAIApi` |
+| Swift | an `api` initializer argument, of type `OpenAIAPI` |
+| Kotlin | an `api` constructor argument, of type `OpenAIApi` |
+| Elixir | the module `Mojentic.LLM.Gateways.OpenAIResponses`, because Elixir selects a gateway by module |
+
+- The default is `chat_completions`. A caller who does not set `api` sends the
+  same requests as before.
+- An unknown value is an argument error, in the port's idiom, before any request.
+- The gateway never selects the API from the model name. It never sends a failed
+  request again to the other API.
+- `OPENAI_API_KEY`, `OPENAI_API_ENDPOINT` and the timeout apply to both. The
+  Responses path is the base URL plus `/responses`.
+
+## 2. Request
+
+`POST {base}/responses`. Do not use the OpenAI model registry on this path. Send
+each control that the caller set, and let the provider reject what the model does
+not support. This is the 3.1 rule in `PARITY.md`, "native or nothing".
+
+| Config | Request body |
+| ------ | ------------ |
+| model | `model` |
+| messages | `input`, see section 3 |
+| (always) | `store: false` |
+| max_tokens | `max_output_tokens`, when set. It includes reasoning tokens |
+| temperature, top_p | the same names, when set |
+| reasoning_effort | `reasoning: {effort: <value>}`, when set. Disabled sends `none`. Enabled fails before dispatch |
+| response_format | `text: {format: ...}`, see below |
+| tools | `tools`, see below |
+| top_k, num_ctx | as the port's Chat Completions path treats them |
+
+`gpt-6.2-sol` rejects `temperature`, `top_p`, the effort `none`, and a
+`max_output_tokens` value below 16. Each is an HTTP 400. Return it as the
+provider error. Do not remove or change the value.
+
+**Tools.** The descriptor is flat:
+
+```json
+{"type": "function", "name": "lookup_balance", "description": "...",
+ "parameters": {"type": "object"}, "strict": false}
+```
+
+Always send `strict`. Use the descriptor's own value if it has one, or `false`.
+When `strict` is absent, the API changes the schema: in the capture it made an
+optional parameter required. Chat Completions does not do this, so an absent
+`strict` would change how existing tools behave.
+
+**Structured output.** The same rule applies to `strict`:
+
+| Response format | `text.format` |
+| --------------- | ------------- |
+| absent | omit `text` |
+| text | `{type: "text"}` |
+| JSON object, no schema | `{type: "json_object"}` |
+| JSON object with schema | `{type: "json_schema", name: "response", schema: <schema>, strict: false}` |
+
+When `strict` is absent here, the API treats the schema as strict. It rejects a
+schema that has optional properties or no `additionalProperties: false`.
+
+## 3. Messages to input items
+
+| Message | Input items |
+| ------- | ----------- |
+| system | `{role: "system", content: <text>}` |
+| user, text | `{role: "user", content: <text>}` |
+| user, images | `{role: "user", content: [{type: "input_text", text}, {type: "input_image", image_url}]}`. `image_url` is a string: a URL or a data URL |
+| assistant with native items for this API | those items, unchanged and in order, and nothing else |
+| assistant without native items | `{role: "assistant", content: <text>}` when there is text, then one `function_call` per tool call |
+| tool | `{type: "function_call_output", call_id, output: <text>}` |
+
+- A `function_call` item has `type`, `call_id`, `name` and `arguments`. The
+  `arguments` value is a JSON string. `call_id` is the tool call's ID. The
+  item's own `id` is a different value, and is not needed.
+- Every `function_call` needs its output, and every output needs its call. The
+  API rejects a request that has only one of them.
+
+## 4. Native items
+
+`GatewayResponse` and `LlmMessage` each get one optional field, `native_items`:
+
+| Part | Content |
+| ---- | ------- |
+| `api` | `openai_responses` |
+| `model` | the model the request named |
+| `items` | the response's `output` array, unchanged and in order |
+
+- The items are opaque. Keep every field and every item type, including types
+  the port does not know. Do not decode and encode them through a typed model
+  that drops fields.
+- The broker copies the field from the response to the assistant message that it
+  adds during a tool loop. It always does this. It is not controlled by
+  `preserve_reasoning`, because without the items the tool loop loses reasoning
+  without an error.
+- Across user turns, `ChatSession` keeps native items when `preserve_reasoning`
+  is true. When it is false, the session keeps the same history as it does now.
+  On this API, OpenAI accepts `preserve_reasoning`. The Chat Completions API
+  still rejects it.
+- The Responses path uses native items only when `api` matches. Any other
+  gateway ignores the field and uses `content` and `tool_calls`.
+- When the model changes, still send the items. The API removes the reasoning it
+  cannot use and reports it.
+- Native items take the place of `content` and `tool_calls`. A caller who edits
+  an assistant message must clear its native items.
+- A retained `reasoning` item without `encrypted_content` is an error before
+  dispatch, because the API ignores it without a report.
+- Default formatting, logs and safe errors omit native items, as
+  `TRANSIENT-RECOVERY-2026-10.md` requires for private evidence.
+
+### Reasoning that the API removed
+
+When `input_transformations` is not empty, put it in response metadata under
+that key and log a warning. Do not retry and do not fail.
+
+Reasoning is tied to everything before it. If a session removes an old message
+or changes the system prompt, the API discards the reasoning that follows. Put
+this in the `ChatSession` guide. A compaction strategy (#6) has the same effect.
+
+## 5. Response
+
+| Response | Gateway response |
+| -------- | ---------------- |
+| `output_text` parts of the `message` items, joined in order | content |
+| `function_call` items | tool calls, with `call_id` as the ID |
+| `output` | native items |
+| `model` | provider model |
+| `usage` | usage, exactly as reported |
+| `id`, `status`, `incomplete_details`, `input_transformations` | metadata |
+
+- `content` is null when there is no `message` item.
+- Structured output uses the last `message` item only.
+- A port whose usage type has fixed counts maps `input_tokens` to prompt tokens
+  and `output_tokens` to completion tokens. It puts the whole reported object in
+  metadata under `usage`.
+- `reasoning` items do not become `thinking`. Their readable text is empty
+  unless the caller requests a summary, which is out of scope.
+
+The API has no finish reason. Derive one, so that the broker's existing rules
+apply:
+
+| Response | Finish reason |
+| -------- | ------------- |
+| `completed` with a `refusal` part | `refusal`, with its text in metadata under `refusal` (documented) |
+| `completed` with a `function_call` | `tool_calls` |
+| `completed`, otherwise | `stop` |
+| `incomplete`, reason `max_output_tokens` | `length` |
+| `incomplete`, any other reason | that reason, unchanged |
+| `failed` | none. Return a provider error with the `error` object's code |
+| any other status | none. Return an invalid-response error |
+
+Never execute a tool call from an `incomplete` response. Its arguments can be
+cut off.
+
+## 6. Streaming
+
+Send `stream: true`. Usage arrives without `stream_options`.
+
+| Event | Action |
+| ----- | ------ |
+| `response.output_text.delta` | content chunk from `delta` |
+| `response.function_call_arguments.delta` | tool-call progress |
+| `response.output_item.done` with a `function_call` | one complete tool call |
+| `response.completed` | terminal. Apply section 5 to `response` |
+| `response.incomplete` | terminal. Apply section 5 to `response` |
+| `response.failed`, `error` | terminal provider error (documented) |
+| any other event | ignore |
+
+- There is no `[DONE]` marker. `response.completed` is the proof of completion.
+  A stream that ends without a terminal event is an `incomplete_stream` error.
+- Take native items from the terminal event's `response.output`. Do not take them
+  from `response.output_item.added`, where `encrypted_content` is incomplete.
+- Execute tools only after `response.completed`.
+- The first non-empty text or arguments delta starts the first-token clock.
+  Reasoning items and empty deltas do not.
+- Pass usage on as reported. The captured `response.incomplete` event reported
+  zero tokens.
+- The single-turn events API keeps the rules in `ALIGNMENT-2026-09.md` section 3.
+  A `function_call` item is an `unexpected_tool_calls` error. Success needs
+  `response.completed` with a finish reason of `stop`.
+
+## 7. Recovery and tracing
+
+- `TRANSIENT-RECOVERY-2026-10.md` applies unchanged. The encoded body, native
+  items included, is identical on every attempt.
+- Delivered text and tool fragments are semantic progress. Other events are raw
+  progress only.
+- The Responses API gets its own recovery capability entries. Read the Responses
+  documentation for each value. Do not copy the Chat Completions entries.
+- Trace events record which API was used, in metadata under `api`. The trace does
+  not record native items, except through the explicit wire observer.
+
+## 8. Tests
+
+Use the HTTP library's in-process transport. Open no socket. At minimum:
+
+1. The default gateway sends the same Chat Completions body as before, to the
+   same path. `responses` sends to `/responses`.
+2. Each row in section 2 produces the expected body. `store` is `false` on every
+   request, and `strict` is present on every tool and JSON schema.
+3. An unknown model name changes nothing in the request.
+4. A broker call runs `tool_round_1`, `_2` and `_3`. The `input` of each request
+   equals the fixture's, including item order. Each tool runs once.
+5. The same broker call through streaming sends the same second request.
+6. Remove, reorder or change one native item in the test's expected request. The
+   comparison must fail. This proves that test 4 detects a loss the API hides.
+7. `reasoning_removed` puts `input_transformations` in metadata and succeeds.
+8. `truncated` and `stream_truncated` give the finish reason `length`. No tool
+   runs.
+9. An `incomplete` response that contains a `function_call` runs no tool.
+10. `structured` returns the object, and a refusal is not a successful result.
+11. `stream_tool_call` gives exactly one tool call, and native items with the
+    complete `encrypted_content`.
+12. A stream cut before its terminal event is an `incomplete_stream` error.
+13. Unknown events are ignored. Unknown output item types are returned unchanged
+    in the next request.
+14. `ChatSession` keeps native items across turns only with
+    `preserve_reasoning`.
+15. A conversation with native items works through another gateway, which sends
+    none of them.
+16. Sentinel values in native items do not appear in errors, logs or default
+    formatting.
+
+Refusal and `failed` responses have no captured fixture. Write those from the
+documentation, and mark them as constructed.
+
+Each port also has one example program that runs a two-round tool call on the
+live API. Run it with `gpt-6.2-sol` and `gpt-6.3-astra` before the port is marked
+done. Do not put it in the test suite.
+
+## Done means
+
+- The port's full quality gate passes.
+- The live example completes on both models.
+- The port's CHANGELOG and gateway guide are updated. The guide says when to
+  select Responses, and what editing history does to reasoning.
+- The port's rows in `PARITY.md` are updated.
+
+## Decisions for review
+
+1. **Release.** Proposal: ship in 3.1 with the reasoning-control alignment,
+   because both change the OpenAI gateway.
+2. **Elixir's form.** Elixir selects a gateway by module and has no gateway
+   instance to configure. Proposal: a second module. The alternative is an
+   environment variable, which applies to the whole application, so one
+   application could not use both APIs.
+3. **`store: false` with no setting to change it.** Proposal: yes. OpenAI stores
+   responses by default, and nothing in this scope reads a stored response.
+4. **Native items always kept inside a tool loop.** Proposal: yes, with
+   `preserve_reasoning` controlling only later user turns.
+5. **The default API in the next major version.** Proposal: decide at 4.0. Many
+   OpenAI-compatible servers offer only Chat Completions, so a new default would
+   break callers who set only a base URL.

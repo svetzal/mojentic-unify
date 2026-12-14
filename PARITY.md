@@ -456,6 +456,20 @@ that it counts as the first token when its block completes.
 | Anthropic native mapping | 📝 | n/a | n/a | n/a | 📝 | 📝 |
 | oMLX `enable_thinking` at top level | ✅ | ✅ | ✅ | ✅ | 📝 | ✅ |
 
+### OpenAI Responses API (draft contract, 2026-12-14)
+
+No port can call tools on OpenAI's newer reasoning models, because every OpenAI
+gateway uses Chat Completions
+([#5](https://github.com/svetzal/mojentic-unify/issues/5)). The draft contract is
+`OPENAI-RESPONSES.md`, and it is waiting for Stacey's review.
+
+| Work | Python | Elixir | Rust | TypeScript | Swift | Kotlin |
+| ---- | ------ | ------ | ---- | ---------- | ----- | ------ |
+| Selectable Responses API | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
+| Native items kept across tool rounds | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
+| Streaming through Responses | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
+| Recovery capability entries | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
+
 ### Test design: no real network in tests (in progress, 2026-10-19)
 
 The 3.0 recovery, timing and fidelity work added tests that drive gateways
