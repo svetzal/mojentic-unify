@@ -1,7 +1,6 @@
 # Mojentic 4.0.0
 
-Status: authorized by Stacey on 2026-12-14. One coordinated major release of all
-six ports.
+Status: released on 2026-12-14, in all six ports, as authorized by Stacey that day.
 
 ## Why a major version
 
@@ -68,6 +67,34 @@ Found on 2026-12-14 by a search of the manifests under `~/Work/Projects`:
   each creates the gateway for OpenAI itself. `zk-chat` sets `temperature` to 1.0 for
   every model, which some OpenAI models reject on the Responses API. Remove that
   setting when it moves to 4.0.
+- A consumer that points the gateway to another OpenAI-compatible server must select
+  Chat Completions. Augure serves `/responses`, but it streams the answer even when the
+  request does not ask for a stream (checked on 2026-12-14). Mojentic's ordinary calls
+  cannot read that.
 - After the release, move each 3.x consumer to `4.0` from the package registry,
   with its gates. Bedrock deploys to production on every push to `main`.
 - Client repositories move under their own release rules, not under this plan.
+
+## Release record
+
+Each port passed its whole `.hone-gates.json` on the release commit, and CI was green
+on all six release commits before the first one was published.
+
+| Port | Release commit | Release CI | Registry | Fresh consumer check |
+| ---- | -------------- | ---------- | -------- | -------------------- |
+| Elixir | `ce3b828` | [49400505372](https://github.com/svetzal/mojentic-ex/actions/runs/49400505372) | [Hex 4.0.0](https://hex.pm/packages/mojentic/4.0.0) | New Mix project on Linux resolved 4.0.0; both OpenAI gateways load |
+| Python | `73e6dda` | [49400511283](https://github.com/svetzal/mojentic/actions/runs/49400511283) | [PyPI 4.0.0](https://pypi.org/project/mojentic/4.0.0/) | New venv installed 4.0.0; the default API is `responses` |
+| Rust | `d0ed3e6` | [49400515363](https://github.com/svetzal/mojentic-ru/actions/runs/49400515363) | [crates.io 4.0.0](https://crates.io/crates/mojentic/4.0.0) | New Cargo project resolved 4.0.0, built and ran |
+| TypeScript | `223fc6f` | [49400518686](https://github.com/svetzal/mojentic-ts/actions/runs/49400518686) | [npm 4.0.0](https://www.npmjs.com/package/mojentic/v/4.0.0) | New npm project installed 4.0.0; the default API is `responses` |
+| Kotlin | `ea5003d` | [49400528348](https://github.com/svetzal/mojentic-kt/actions/runs/49400528348) | [Maven Central 4.0.0](https://repo1.maven.org/maven2/com/vetzal/mojentic/mojentic-core/4.0.0/) | `tests/distribution` consumer against Maven Central: 7 tests pass |
+| Swift | `b3d1bb7` | [49400522322](https://github.com/svetzal/mojentic-sw/actions/runs/49400522322) | [tag v4.0.0](https://github.com/svetzal/mojentic-sw/releases/tag/v4.0.0) | New SwiftPM package resolved 4.0.0; `Mojentic.version` is 4.0.0 |
+
+Found during the release:
+
+- Swift's first CI run with the Responses work failed on Linux. The library streams
+  correctly there, checked against a real HTTP server. The new tests streamed through a
+  custom `URLProtocol`, whose bytes FoundationNetworking does not give to a task
+  delegate. On Linux they now use the line transport.
+- TypeScript's release run shows a failure. The npm publish passed. Its documentation
+  job did not find the artifact that it had uploaded, and a rerun then found two. A
+  manual run of the workflow deploys the documentation.

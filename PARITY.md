@@ -11,9 +11,9 @@ This document tracks **differences and incomplete work** across the six Mojentic
 
 Last Updated: December 14, 2026.
 
-Known 3.0.0 divergence: the ports map reasoning controls to OpenAI and
-Anthropic differently. 3.0.0 ships with it by decision, and 4.0 aligns every
-port. See "Reasoning controls by provider" under Remaining Differences.
+All six ports released 4.0.0 on December 14, 2026. The contents and the release record
+are in `RELEASE-4.0.0.md`. The differences that remain are under "OpenAI Responses API
+(4.0.0)".
 
 Current update: a second release audit corrected streaming discrepancies in
 all six ports. Malformed control and evidence fields now end the events API
