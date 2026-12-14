@@ -319,3 +319,45 @@ Stacey made these on 2026-12-14:
 
 The names of the Elixir modules follow from decisions 1 and 2: the existing module
 takes the default, and the new module is the legacy one.
+
+## Clarifications from the Elixir pass, 2026-12-14
+
+These bind every port. They settle the points that Elixir reported.
+
+1. **Two names.** `native_items.api` is `openai_responses`, because it names a
+   provider's format. The trace metadata value under `api` is `responses` or
+   `chat_completions`, which are the values of the gateway setting.
+2. **A kept turn is the whole turn.** With `preserve_reasoning`, `ChatSession`
+   keeps every message of the turn, tool calls and tool results included.
+   Reasoning is tied to everything before it, so the last message's items are of
+   no use alone. Trimming never leaves a tool result without its call. Encrypted
+   reasoning is not token-counted.
+3. **Tool calls in a stream are available only at completion.**
+   `response.output_item.done` counts as progress. The executable calls and the
+   native items come from the terminal event. In the single-turn events API, a
+   `function_call` in `response.output_item.done` is already an
+   `unexpected_tool_calls` error.
+4. **Legacy streams keep their tracing behaviour.** A port that does not trace
+   them has no `api` value to record. A port that traces them records it.
+5. **Safe provider codes do not change.** `invalid_encrypted_content` is not
+   added to the allowlist, because its text also occurs in the request body. A
+   caller sees HTTP 400, and reads the cause through explicit inspection.
+6. **Finish reasons.** A refusal has priority over a function call. Return tool
+   calls only with the finish reason `tool_calls`. Function-call arguments that
+   are not a JSON object, an unknown status, and `incomplete` without a reason are
+   invalid responses.
+7. **Structured output** that was refused or cut off is an incomplete-completion
+   error that carries the reason. It is not an invalid-JSON error.
+8. **An unfinished Responses stream is an error in both streaming APIs.** The
+   legacy stream yields the incomplete-completion error, with its evidence, after
+   the content. A `data:` line that is not a JSON event, `[DONE]` included, is an
+   invalid stream event. A line counts only when its line end arrives.
+9. **Errors name one provider.** The `provider` in a typed error is OpenAI for the
+   two APIs. Recovery capabilities have one entry for each API.
+10. **What fails before dispatch on both APIs:** the effort Enabled, a reasoning
+    profile, and messages that carry `reasoning_content`. Only Chat Completions
+    rejects `preserve_reasoning`.
+11. **Exact registry entries only.** Remove name patterns from the public API of
+    the registry. On Chat Completions, an unregistered model gets `max_tokens`.
+12. **Calls with no tool to run** are not kept in the session, because they have
+    no results. Keep the text only.

@@ -455,9 +455,9 @@ The OpenAI part of the rule applies to both APIs. On Responses, the effort is
 
 | 4.0 work | Python | Elixir | Rust | TypeScript | Swift | Kotlin |
 | -------- | ------ | ------ | ---- | ---------- | ----- | ------ |
-| OpenAI Disabled to `none` | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
-| OpenAI XHigh to `xhigh` | 📝 | 📝 | ✅ | 📝 | 📝 | 📝 |
-| Drop model-name guessing | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
+| OpenAI Disabled to `none` | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
+| OpenAI XHigh to `xhigh` | 📝 | ✅ | ✅ | 📝 | 📝 | 📝 |
+| Drop model-name guessing | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
 | Anthropic native mapping | 📝 | n/a | n/a | n/a | 📝 | 📝 |
 | oMLX `enable_thinking` at top level | ✅ | ✅ | ✅ | ✅ | 📝 | ✅ |
 
@@ -471,10 +471,10 @@ the default and keeps Chat Completions as the legacy choice. The contract is
 
 | Work | Python | Elixir | Rust | TypeScript | Swift | Kotlin |
 | ---- | ------ | ------ | ---- | ---------- | ----- | ------ |
-| Responses by default, Chat Completions selectable | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
-| Native items kept across tool rounds | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
-| Streaming through Responses | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
-| Recovery capability entries | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
+| Responses by default, Chat Completions selectable | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
+| Native items kept across tool rounds | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
+| Streaming through Responses | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
+| Recovery capability entries | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
 
 ### Test design: no real network in tests (in progress, 2026-10-19)
 
