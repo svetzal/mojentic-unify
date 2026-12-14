@@ -384,49 +384,10 @@ This section provides comprehensive feature tables for implementing new ports (e
 | **Anthropic** | ✅ | ❌ | ❌ | 📝 | 📝 | ✅ | Python + Kotlin currently; TypeScript planned |
 | **File Gateway** | ✅ | ❌ | ❌ | ❌ | ❌ | 📝 | Python: file-based mocking for tests |
 
-### Reasoning controls by provider (3.0.0 divergence, aligned in 4.0)
+### Reasoning controls by provider (aligned in 4.0.0)
 
-Every port must behave the same way; that is the point of the ports. 3.0.0 is
-blocking other work, so it ships with the divergence below (Stacey,
-2026-10-17), and 4.0 aligns every port on the rule at the end of this section.
-This work was planned as 3.1. Stacey moved it into 4.0 on 2026-12-14.
-Surveyed on 2026-10-17 from each port's `main`.
-
-OpenAI (`reasoning_effort`):
-
-| Control | Python | Elixir | Rust | TypeScript | Swift | Kotlin |
-| ------- | ------ | ------ | ---- | ---------- | ----- | ------ |
-| Disabled | error | error | omitted, no error | error | error | error |
-| Enabled | error | error | error | error | error | error |
-| Low, Medium, High | sent | sent | sent | sent | sent | sent |
-| XHigh | error | error | `xhigh` | error | error | error |
-
-- Rust's omission means a caller who asks for no reasoning gets the model's
-  default, `medium` on current OpenAI models.
-- Every port sends the effort only when its model registry marks the model as
-  a reasoning model, and drops it with a warning otherwise. Unknown models are
-  guessed from the name (`o1`, `o3`, `o4`; also `gpt-5` in Rust and a substring
-  table in Kotlin).
-- Elixir, Python and Swift reject a reasoning profile on OpenAI. Rust and
-  Kotlin validate the effort against the profile and continue.
-
-Anthropic (no gateway in Elixir, Rust or TypeScript):
-
-| Control | Python | Swift | Kotlin |
-| ------- | ------ | ----- | ------ |
-| Disabled, Enabled, XHigh | warns, omits | error | error |
-| Low, Medium, High | warns, omits | `budget_tokens` thinking, one budget for all three | warns, omits |
-
-- Python's recovery path omits without the warning.
-- Swift's `budget_tokens` mode is deprecated on Claude 4.6 and rejected by
-  Claude 4.7 and later.
-- First-token timing for Anthropic streams: Kotlin and Swift. The `input: {}`
-  in a `tool_use` `content_block_start` is not a token; the first non-empty
-  `input_json_delta` starts the `tool_call` clock; a zero-argument tool call
-  leaves the first-token fields absent. Python does not stream Anthropic.
-
-oMLX: Swift puts `enable_thinking` inside `chat_template_kwargs`; the other
-ports put it at the top level.
+Every port sends the same controls. The 3.x differences are in this file's Git
+history.
 
 **The 4.0 rule: native or nothing.**
 
@@ -455,26 +416,34 @@ The OpenAI part of the rule applies to both APIs. On Responses, the effort is
 
 | 4.0 work | Python | Elixir | Rust | TypeScript | Swift | Kotlin |
 | -------- | ------ | ------ | ---- | ---------- | ----- | ------ |
-| OpenAI Disabled to `none` | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
-| OpenAI XHigh to `xhigh` | 📝 | ✅ | ✅ | 📝 | 📝 | 📝 |
-| Drop model-name guessing | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
-| Anthropic native mapping | 📝 | n/a | n/a | n/a | 📝 | 📝 |
-| oMLX `enable_thinking` at top level | ✅ | ✅ | ✅ | ✅ | 📝 | ✅ |
+| OpenAI Disabled to `none` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| OpenAI XHigh to `xhigh` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Drop model-name guessing | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Anthropic native mapping | ✅ | n/a | n/a | n/a | ✅ | ✅ |
+| oMLX `enable_thinking` at top level | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ### OpenAI Responses API (4.0.0)
 
-No port can call tools on OpenAI's newer reasoning models, because every OpenAI
-gateway uses Chat Completions
-([#5](https://github.com/svetzal/mojentic-unify/issues/5)). 4.0.0 makes Responses
-the default and keeps Chat Completions as the legacy choice. The contract is
+OpenAI's newer reasoning models accept tools only on the Responses API
+([#5](https://github.com/svetzal/mojentic-unify/issues/5)). 4.0.0 makes it the
+default and keeps Chat Completions as the legacy choice. The contract is
 `OPENAI-RESPONSES.md`, and the release plan is `RELEASE-4.0.0.md`.
 
 | Work | Python | Elixir | Rust | TypeScript | Swift | Kotlin |
 | ---- | ------ | ------ | ---- | ---------- | ----- | ------ |
-| Responses by default, Chat Completions selectable | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
-| Native items kept across tool rounds | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
-| Streaming through Responses | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
-| Recovery capability entries | 📝 | ✅ | 📝 | 📝 | 📝 | 📝 |
+| Responses by default, Chat Completions selectable | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Native items kept across tool rounds | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Streaming through Responses | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Recovery capability entries | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+Known differences that 4.0.0 ships with:
+
+- **Unfinished ordinary completions.** On the Responses API, the ports whose ordinary
+  call returns text (Python, Elixir, Rust, TypeScript) return an
+  incomplete-completion error. Swift and Kotlin return the response with its finish
+  reason. On the other gateways, only Elixir returns an error, as in 3.x.
+- **Rust's single-turn events API** sends one request, without recovery, as in 3.x.
+- **Anthropic streams.** Python does not stream Anthropic.
 
 ### Test design: no real network in tests (in progress, 2026-10-19)
 

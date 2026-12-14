@@ -64,7 +64,10 @@ Found on 2026-12-14 by a search of the manifests under `~/Work/Projects`:
 | `usher` | 1.5 | none |
 
 - Before Python 4.0.0 is published, check the three projects with open ranges.
-  Make them work on 4.0.0, or cap them below 4.
+  Checked on 2026-12-14 with the 4.0 code: the test suites of all three pass, and
+  each creates the gateway for OpenAI itself. `zk-chat` sets `temperature` to 1.0 for
+  every model, which some OpenAI models reject on the Responses API. Remove that
+  setting when it moves to 4.0.
 - After the release, move each 3.x consumer to `4.0` from the package registry,
   with its gates. Bedrock deploys to production on every push to `main`.
 - Client repositories move under their own release rules, not under this plan.

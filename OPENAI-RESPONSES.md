@@ -361,3 +361,22 @@ These bind every port. They settle the points that Elixir reported.
     the registry. On Chat Completions, an unregistered model gets `max_tokens`.
 12. **Calls with no tool to run** are not kept in the session, because they have
     no results. Keep the text only.
+
+## Clarifications from the other five ports, 2026-12-14
+
+13. **A call that returns only text fails when the answer is unfinished.** On this
+    API, such a broker or session call returns the incomplete-completion error for
+    any final finish reason other than `stop`. Swift and
+    Kotlin return the whole gateway response from their ordinary call, so they keep
+    the 3.x rule: the caller reads the finish reason. Their streams and structured
+    calls fail. Other gateways keep the 3.x rule of each port.
+14. **The safe provider codes are the 3.x list in every port.** No Responses code is
+    added, `validation_error` and `invalid_prompt` included.
+15. **A reasoning profile fails before dispatch on Anthropic too,** with or without an
+    effort, because Anthropic has no equivalent and the gateway never omits a control.
+16. **A port that has other sampling controls sends them** (TypeScript has
+    `frequency_penalty` and `presence_penalty`), and the provider rejects what it does
+    not support.
+17. **Stored conversations keep native items.** Explicit serialization includes them, so
+    that a saved conversation stays usable. Default formatting, logs, traces and errors
+    do not.
