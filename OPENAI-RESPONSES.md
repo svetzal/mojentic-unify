@@ -1,9 +1,9 @@
 # OpenAI Responses API
 
-**Status: draft for Stacey's review.** No port implements this yet. The choices
-that need an answer are in "Decisions for review". When the draft is accepted,
-this document binds all six ports. Elixir implements it first and is the
-reference where this document is silent.
+**Status: binding.** Stacey accepted this contract on 2026-12-14 and decided that
+Responses is the default in 4.0.0 (see "Decisions"). Elixir implements it first
+and is the reference where this document is silent. The release plan is
+`RELEASE-4.0.0.md`.
 
 Request: [mojentic-unify#5](https://github.com/svetzal/mojentic-unify/issues/5).
 Status per port is in `PARITY.md`.
@@ -56,20 +56,27 @@ the gateway to carry the items, and section 8 requires tests of the request body
 
 ## 1. Selecting the API
 
-The OpenAI gateway has an `api` setting with two values: `chat_completions` and
-`responses`.
+The OpenAI gateway uses Responses by default. Chat Completions is the legacy API.
+It stays available, because many OpenAI-compatible servers offer only that, but a
+caller must select it.
 
-| Port | Form |
-| ---- | ---- |
-| Python | `OpenAIGateway(api="responses")` |
-| TypeScript | an `api` option on `OpenAIGateway` |
-| Rust | an `api` field on `OpenAIConfig`, of type `OpenAIApi` |
-| Swift | an `api` initializer argument, of type `OpenAIAPI` |
-| Kotlin | an `api` constructor argument, of type `OpenAIApi` |
-| Elixir | the module `Mojentic.LLM.Gateways.OpenAIResponses`, because Elixir selects a gateway by module |
+| Port | Responses (default) | Chat Completions (legacy) |
+| ---- | ------------------- | ------------------------- |
+| Python | `OpenAIGateway()` | `OpenAIGateway(api="chat_completions")` |
+| TypeScript | `new OpenAIGateway()` | an `api: 'chat_completions'` option |
+| Rust | `OpenAIConfig::default()` | `api: OpenAIApi::ChatCompletions` on `OpenAIConfig` |
+| Swift | `OpenAIGateway(...)` | `api: .chatCompletions` |
+| Kotlin | `OpenAIGateway(...)` | `api = OpenAIApi.ChatCompletions` |
+| Elixir | `Mojentic.LLM.Gateways.OpenAI` | `Mojentic.LLM.Gateways.OpenAIChatCompletions`, because Elixir selects a gateway by module |
 
-- The default is `chat_completions`. A caller who does not set `api` sends the
-  same requests as before.
+- Where `api` takes a name, the two values are `responses` and
+  `chat_completions`.
+- A custom base URL does not change the default. A caller of an
+  OpenAI-compatible server selects Chat Completions. This is a breaking change.
+  The CHANGELOG and the gateway guide give it as the first migration step.
+- The legacy API sends the same requests as in 3.x, except for the reasoning
+  controls that `PARITY.md` aligns in 4.0.
+- The oMLX gateway does not change. It continues to use Chat Completions.
 - An unknown value is an argument error, in the port's idiom, before any request.
 - The gateway never selects the API from the model name. It never sends a failed
   request again to the other API.
@@ -80,7 +87,7 @@ The OpenAI gateway has an `api` setting with two values: `chat_completions` and
 
 `POST {base}/responses`. Do not use the OpenAI model registry on this path. Send
 each control that the caller set, and let the provider reject what the model does
-not support. This is the 3.1 rule in `PARITY.md`, "native or nothing".
+not support. This is the 4.0 rule in `PARITY.md`, "native or nothing".
 
 | Config | Request body |
 | ------ | ------------ |
@@ -257,8 +264,8 @@ Send `stream: true`. Usage arrives without `stream_options`.
 
 Use the HTTP library's in-process transport. Open no socket. At minimum:
 
-1. The default gateway sends the same Chat Completions body as before, to the
-   same path. `responses` sends to `/responses`.
+1. The default gateway sends to `/responses`. With Chat Completions selected, it
+   sends the same body as 3.x to `/chat/completions`.
 2. Each row in section 2 produces the expected body. `store` is `false` on every
    request, and `strict` is present on every tool and JSON schema.
 3. An unknown model name changes nothing in the request.
@@ -296,21 +303,19 @@ done. Do not put it in the test suite.
 - The port's full quality gate passes.
 - The live example completes on both models.
 - The port's CHANGELOG and gateway guide are updated. The guide says when to
-  select Responses, and what editing history does to reasoning.
+  select the legacy API, and what editing history does to reasoning.
 - The port's rows in `PARITY.md` are updated.
 
-## Decisions for review
+## Decisions
 
-1. **Release.** Proposal: ship in 3.1 with the reasoning-control alignment,
-   because both change the OpenAI gateway.
-2. **Elixir's form.** Elixir selects a gateway by module and has no gateway
-   instance to configure. Proposal: a second module. The alternative is an
-   environment variable, which applies to the whole application, so one
-   application could not use both APIs.
-3. **`store: false` with no setting to change it.** Proposal: yes. OpenAI stores
-   responses by default, and nothing in this scope reads a stored response.
-4. **Native items always kept inside a tool loop.** Proposal: yes, with
-   `preserve_reasoning` controlling only later user turns.
-5. **The default API in the next major version.** Proposal: decide at 4.0. Many
-   OpenAI-compatible servers offer only Chat Completions, so a new default would
-   break callers who set only a base URL.
+Stacey made these on 2026-12-14:
+
+1. Responses is the default now, in 4.0.0. Chat Completions is the legacy method.
+2. Elixir selects the API by module.
+3. `store: false` is always sent, with no setting to change it.
+4. Native items are always kept inside a tool loop. `preserve_reasoning` controls
+   only later user turns.
+5. The reasoning-control alignment ships in the same release.
+
+The names of the Elixir modules follow from decisions 1 and 2: the existing module
+takes the default, and the new module is the legacy one.

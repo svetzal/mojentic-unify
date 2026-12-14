@@ -9,10 +9,10 @@ This document tracks **differences and incomplete work** across the six Mojentic
 - ❌ Not Started
 - 📝 Planned
 
-Last Updated: October 18, 2026.
+Last Updated: December 14, 2026.
 
 Known 3.0.0 divergence: the ports map reasoning controls to OpenAI and
-Anthropic differently. 3.0.0 ships with it by decision, and 3.1 aligns every
+Anthropic differently. 3.0.0 ships with it by decision, and 4.0 aligns every
 port. See "Reasoning controls by provider" under Remaining Differences.
 
 Current update: a second release audit corrected streaming discrepancies in
@@ -86,7 +86,7 @@ Notes:
 
 - Part 2 ships with one divergence by decision: the ports map reasoning
   controls to OpenAI and Anthropic differently. See "Reasoning controls by
-  provider" under Remaining Differences. 3.1 aligns every port.
+  provider" under Remaining Differences. 4.0 aligns every port.
 - Part 3: `num_predict` is removed from the public configuration in every port.
   This removal also eliminates Rust's negative `num_predict` cast (#3).
 - Part 4: Kotlin publishes only its root, JVM and Android coordinates. Its
@@ -384,11 +384,12 @@ This section provides comprehensive feature tables for implementing new ports (e
 | **Anthropic** | ✅ | ❌ | ❌ | 📝 | 📝 | ✅ | Python + Kotlin currently; TypeScript planned |
 | **File Gateway** | ✅ | ❌ | ❌ | ❌ | ❌ | 📝 | Python: file-based mocking for tests |
 
-### Reasoning controls by provider (3.0.0 divergence, aligned in 3.1)
+### Reasoning controls by provider (3.0.0 divergence, aligned in 4.0)
 
 Every port must behave the same way; that is the point of the ports. 3.0.0 is
 blocking other work, so it ships with the divergence below (Stacey,
-2026-10-17), and 3.1 aligns every port on the rule at the end of this section.
+2026-10-17), and 4.0 aligns every port on the rule at the end of this section.
+This work was planned as 3.1. Stacey moved it into 4.0 on 2026-12-14.
 Surveyed on 2026-10-17 from each port's `main`.
 
 OpenAI (`reasoning_effort`):
@@ -427,7 +428,7 @@ Anthropic (no gateway in Elixir, Rust or TypeScript):
 oMLX: Swift puts `enable_thinking` inside `chat_template_kwargs`; the other
 ports put it at the top level.
 
-**The 3.1 rule: native or nothing.**
+**The 4.0 rule: native or nothing.**
 
 1. Each control maps to the provider's native equivalent. OpenAI: Disabled
    sends `reasoning_effort: "none"`, and Low, Medium, High and XHigh send their
@@ -445,10 +446,14 @@ Support varies by model and changes monthly: OpenAI accepts `none` on GPT-5.2
 and later but not on GPT-5, the o-series, GPT-6 Astra or GPT-6.1 Sol, and
 Anthropic's Opus 5.5 cannot disable thinking while Haiku 5.5 can at `high`
 effort or below. A per-model table in six ports would be wrong within a
-quarter. 3.1 also settles a zero-argument Anthropic tool call; the proposal is
-that it counts as the first token when its block completes.
+quarter. 4.0 also implements the proposal for a zero-argument Anthropic tool
+call: it counts as the first token when its block completes.
 
-| 3.1 work | Python | Elixir | Rust | TypeScript | Swift | Kotlin |
+The OpenAI part of the rule applies to both APIs. On Responses, the effort is
+`reasoning.effort`. On Chat Completions, the registry still chooses between
+`max_tokens` and `max_completion_tokens`, from exact model entries only.
+
+| 4.0 work | Python | Elixir | Rust | TypeScript | Swift | Kotlin |
 | -------- | ------ | ------ | ---- | ---------- | ----- | ------ |
 | OpenAI Disabled to `none` | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
 | OpenAI XHigh to `xhigh` | 📝 | 📝 | ✅ | 📝 | 📝 | 📝 |
@@ -456,16 +461,17 @@ that it counts as the first token when its block completes.
 | Anthropic native mapping | 📝 | n/a | n/a | n/a | 📝 | 📝 |
 | oMLX `enable_thinking` at top level | ✅ | ✅ | ✅ | ✅ | 📝 | ✅ |
 
-### OpenAI Responses API (draft contract, 2026-12-14)
+### OpenAI Responses API (4.0.0)
 
 No port can call tools on OpenAI's newer reasoning models, because every OpenAI
 gateway uses Chat Completions
-([#5](https://github.com/svetzal/mojentic-unify/issues/5)). The draft contract is
-`OPENAI-RESPONSES.md`, and it is waiting for Stacey's review.
+([#5](https://github.com/svetzal/mojentic-unify/issues/5)). 4.0.0 makes Responses
+the default and keeps Chat Completions as the legacy choice. The contract is
+`OPENAI-RESPONSES.md`, and the release plan is `RELEASE-4.0.0.md`.
 
 | Work | Python | Elixir | Rust | TypeScript | Swift | Kotlin |
 | ---- | ------ | ------ | ---- | ---------- | ----- | ------ |
-| Selectable Responses API | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
+| Responses by default, Chat Completions selectable | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
 | Native items kept across tool rounds | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
 | Streaming through Responses | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
 | Recovery capability entries | 📝 | 📝 | 📝 | 📝 | 📝 | 📝 |
