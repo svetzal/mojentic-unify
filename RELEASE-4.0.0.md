@@ -53,26 +53,20 @@ result in this file.
 
 ## Consumers
 
-Found on 2026-12-14 by a search of the manifests under `~/Work/Projects`:
+Moved on 2026-12-14, each with its own gates:
 
-| Consumer | Requirement | Effect of publishing 4.0.0 |
-| -------- | ----------- | -------------------------- |
-| `zk-chat`, `image-namer` | `mojentic>=3.0.0` | a fresh install takes 4.0.0 at once |
-| `context-mixer` | `mojentic>=1.0.0` | a fresh install takes 4.0.0 at once |
-| `bedrock`, `bedrock-workshop`, `epilogue-tracker`, `gilt-cli`, `mailctl-cli`, `microgentic`, `context-mixer2`, `parite-cli` | 3.x range | none until the range moves |
-| `usher` | 1.5 | none |
+| Consumer | State |
+| -------- | ----- |
+| `bedrock`, `bedrock-workshop` | on 4.0; select Chat Completions, because they call Augure |
+| `epilogue-tracker`, `gilt-cli`, `mailctl-cli`, `context-mixer2`, `image-namer`, `microgentic`, `parite-cli` | on 4.0 |
+| `zk-chat` | on 4.0; sends OpenAI no temperature, because some models reject it |
+| `context-mixer` | archived on GitHub, so not moved; its range is `mojentic>=1.0.0` |
+| `usher` | stays on 1.5 |
 
-- Before Python 4.0.0 is published, check the three projects with open ranges.
-  Checked on 2026-12-14 with the 4.0 code: the test suites of all three pass, and
-  each creates the gateway for OpenAI itself. `zk-chat` sets `temperature` to 1.0 for
-  every model, which some OpenAI models reject on the Responses API. Remove that
-  setting when it moves to 4.0.
 - A consumer that points the gateway to another OpenAI-compatible server must select
   Chat Completions. Augure serves `/responses`, but it streams the answer even when the
   request does not ask for a stream (checked on 2026-12-14). Mojentic's ordinary calls
   cannot read that.
-- After the release, move each 3.x consumer to `4.0` from the package registry,
-  with its gates. Bedrock deploys to production on every push to `main`.
 - Client repositories move under their own release rules, not under this plan.
 
 ## Release record
@@ -97,4 +91,4 @@ Found during the release:
   delegate. On Linux they now use the line transport.
 - TypeScript's release run shows a failure. The npm publish passed. Its documentation
   job did not find the artifact that it had uploaded, and a rerun then found two. A
-  manual run of the workflow deploys the documentation.
+  later manual run of the workflow deployed the documentation.
