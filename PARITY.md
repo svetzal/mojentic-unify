@@ -422,6 +422,34 @@ The OpenAI part of the rule applies to both APIs. On Responses, the effort is
 | Anthropic native mapping | ✅ | n/a | n/a | n/a | ✅ | ✅ |
 | oMLX `enable_thinking` at top level | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
+### File sandbox (4.0.1)
+
+The file tools keep a model inside one directory. Every port:
+
+- checks a directory and a file name together, as written and after links are followed,
+  also for places that do not exist yet
+- lets links that stay inside work, and skips other links in recursive searches
+- never lists anything outside the sandbox for a glob
+- bounds the work of a pattern that a model supplies
+
+Two limits remain in every port, and each port documents them: another process can
+change a link between the check and the use, and a hard link looks like any other file.
+
+Pattern searches differ by platform:
+
+| Port | How a regular expression search is bounded |
+| ---- | ------------------------------------------ |
+| Elixir | The match limit of PCRE for each match, and 1 second for the whole search |
+| Python | 1 second for the whole search, in a helper process |
+| Rust | Matching in linear time (`regex`), so no limit |
+| TypeScript | 1 second for the whole search (`node:vm`) |
+| Kotlin | Matching in linear time (RE2/J), and a limit of 5 billion steps. RE2 syntax: no lookaround or backreferences |
+| Swift | Has no pattern search |
+
+Known differences: each port keeps the glob syntax it had. Python raises an error for a
+glob that leads outside, and the others return nothing. Only Swift can delete and move, and
+it refuses to delete or move the sandbox directory itself.
+
 ### OpenAI Responses API (4.0.0)
 
 OpenAI's newer reasoning models accept tools only on the Responses API
