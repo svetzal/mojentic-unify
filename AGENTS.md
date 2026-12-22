@@ -106,7 +106,7 @@ Each port enforces its own mandatory quality checks. **All gates must pass befor
 
 | Language | Linting | Testing | Security |
 |----------|---------|---------|----------|
-| TypeScript | ESLint (`--max-warnings 0`) + Prettier | Jest | `npm audit --omit=dev --audit-level=moderate` |
+| TypeScript | Biome (lint with `--error-on-warnings`, and format) | Jest | `npm audit --omit=dev --audit-level=moderate` |
 | Python | flake8 (zero warnings) | pytest | `pip-audit` |
 | Elixir | `mix credo --strict` (zero warnings) + `mix format` | ExUnit | `mix audit` |
 | Rust | `cargo clippy --all-targets --all-features -- -D warnings` + `cargo fmt` | `cargo test` | `cargo deny check` |
