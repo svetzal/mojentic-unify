@@ -11,7 +11,8 @@ This document tracks **differences and incomplete work** across the six Mojentic
 
 Last Updated: December 14, 2026.
 
-All six ports released 4.0.0 on December 14, 2026. The contents and the release record
+All six ports released 4.0.1 on December 22, 2026, a security release of the file tools
+(`RELEASE-4.0.1.md`). They released 4.0.0 on December 14, 2026. The contents and the release record
 are in `RELEASE-4.0.0.md`. The differences that remain are under "OpenAI Responses API
 (4.0.0)".
 

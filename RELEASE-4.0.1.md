@@ -1,35 +1,30 @@
 # Mojentic 4.0.1
 
-Status: prepared, not released. **Do not push any port before the release.** The
-repositories are public and 4.0.0 has the faults, so a push shows them to everyone.
-Stacey decides when it goes out.
+Status: released on 2026-12-22, in all six ports, as authorized by Stacey that day.
 
 ## What 4.0.1 contains
 
-A security release of the file tools, in all six ports. The `Security` section of each
-CHANGELOG has the details. `PARITY.md`, "File sandbox", has the behaviour and the
-differences between the ports.
-
-## Release
-
-1. In each port, fetch and check that `origin/main` has nothing new. If it has, rebase
-   the local commits and run the whole `.hone-gates.json` again.
-2. If the day is not the date of the 4.0.1 heading in the CHANGELOG, correct it.
-3. Push `main` of all six ports in one go. Wait until CI is green on all six release commits.
-4. Release each port at once with the process in its `AGENTS.md`.
-5. Verify each published package with a fresh consumer install.
-6. Push this repository, with the six new submodule commits and the record below.
-7. Consider a GitHub security advisory for each port, for people on older versions.
+A security release of the file tools. The `Security` section of each CHANGELOG has the
+details. `PARITY.md`, "File sandbox", has the behaviour and the differences between the
+ports.
 
 ## Release record
 
-Each port passed its whole `.hone-gates.json` on the release commit.
+Each port passed its whole `.hone-gates.json` on the release commit, and CI was green
+on all six release commits before the first one was published. Each fresh consumer
+installed the published package and tried to leave the sandbox. Every try was refused.
 
-| Port | Release commit | Release CI | Registry | Fresh consumer check |
-| ---- | -------------- | ---------- | -------- | -------------------- |
-| Elixir | `e3d8721` | | | |
-| Python | `53c951a` | | | |
-| Rust | `b0c56fa` | | | |
-| TypeScript | `1b4a4f2` | | | |
-| Kotlin | `f3b91a8` | | | |
-| Swift | `60fb833` | | | |
+| Port | Release commit | Release CI | Registry |
+| ---- | -------------- | ---------- | -------- |
+| Elixir | `e3d8721` | [51201724925](https://github.com/svetzal/mojentic-ex/actions/runs/51201724925) | [Hex 4.0.1](https://hex.pm/packages/mojentic/4.0.1) |
+| Python | `53c951a` | [51201724829](https://github.com/svetzal/mojentic/actions/runs/51201724829) | [PyPI 4.0.1](https://pypi.org/project/mojentic/4.0.1/) |
+| Rust | `b0c56fa` | [51201724818](https://github.com/svetzal/mojentic-ru/actions/runs/51201724818) | [crates.io 4.0.1](https://crates.io/crates/mojentic/4.0.1) |
+| TypeScript | `1b4a4f2` | [51201725016](https://github.com/svetzal/mojentic-ts/actions/runs/51201725016) | [npm 4.0.1](https://www.npmjs.com/package/mojentic/v/4.0.1) |
+| Kotlin | `f3b91a8` | [51201732179](https://github.com/svetzal/mojentic-kt/actions/runs/51201732179) | [Maven Central 4.0.1](https://repo1.maven.org/maven2/com/vetzal/mojentic/mojentic-core/4.0.1/) |
+| Swift | `60fb833` | [51201723946](https://github.com/svetzal/mojentic-sw/actions/runs/51201723946) | [tag v4.0.1](https://github.com/svetzal/mojentic-sw/releases/tag/v4.0.1) |
+
+Found during the release:
+
+- A Kotlin consumer of the file tools must declare `okio` itself. `OkioFilesystemGateway`
+  takes an okio `FileSystem`, but `mojentic-core` declares okio as `implementation`. It
+  was the same in 4.0.0.
